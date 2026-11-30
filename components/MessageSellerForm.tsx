@@ -39,7 +39,7 @@ export default function MessageSellerForm({ listingId }: { listingId: string }) 
       <div className="rounded-xl bg-green-50 p-4 text-sm text-green-800" role="status">
         <p className="font-semibold">Message sent ✓</p>
         <p className="mt-1">
-          {status.emailed ? "The seller was notified by email" : "The seller will see your message"} and can reply to{" "}
+          {status.emailed ? "We emailed the seller. They can reply to you at " : "Your message was saved for the seller. They can reply to you at "}
           <strong>{email}</strong>.
         </p>
         <button
