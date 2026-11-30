@@ -3,6 +3,16 @@ import { supabase } from "@/lib/supabase";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** The configured site URL's origin, or null if it's missing or not a real http(s) URL. */
+function siteOrigin(value: string | undefined) {
+  try {
+    const url = new URL((value ?? "").trim());
+    return url.protocol === "https:" || url.protocol === "http:" ? url.origin : null;
+  } catch {
+    return null;
+  }
+}
+
 function bad(error: string, status = 400) {
   return Response.json({ error }, { status });
 }
@@ -52,7 +62,7 @@ export async function POST(request: Request) {
   let emailed = false;
   const apiKey = process.env.RESEND_API_KEY;
   if (apiKey) {
-    const origin = process.env.NEXT_PUBLIC_SITE_URL || new URL(request.url).origin;
+    const origin = siteOrigin(process.env.NEXT_PUBLIC_SITE_URL) ?? new URL(request.url).origin;
     const link = `${origin}/listings/${listing.id}`;
     const from = name ? `${name} (${email})` : email;
     try {
