@@ -29,5 +29,5 @@ Then deploy.
 
 | table | columns |
 | --- | --- |
-| `listings` | id, title, description, price, category, seller_email, seller_name, location, image_url, created_at |
-| `messages` | id, listing_id → listings, buyer_name, buyer_email, body, created_at |
+| `listings` | id, title, description, price, category, seller_email, seller_name, location, image_url, created_at, updated_at |
+| `messages` | id, listing_id → listings, buyer_name, buyer_email, seller_email, message, created_at |

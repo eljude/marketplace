@@ -39,7 +39,13 @@ export async function POST(request: Request) {
 
   const { error } = await supabase
     .from("messages")
-    .insert({ listing_id: listingId, body, buyer_name: name || null, buyer_email: email });
+    .insert({
+      listing_id: listingId,
+      message: body,
+      buyer_name: name || null,
+      buyer_email: email,
+      seller_email: listing.seller_email,
+    });
   if (error) return bad(`Couldn't save message: ${error.message}`, 500);
 
   // Bonus: email the seller when RESEND_API_KEY is set. A failed email never fails the request.

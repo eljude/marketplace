@@ -16,8 +16,21 @@ create table if not exists public.listings (
   seller_name text check (char_length(seller_name) <= 60),
   location text check (char_length(location) <= 80),
   image_url text not null,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
 );
+
+create or replace function public.update_updated_at_column()
+returns trigger language plpgsql as $$
+begin
+  new.updated_at = now();
+  return new;
+end;
+$$;
+
+drop trigger if exists update_listings_updated_at on public.listings;
+create trigger update_listings_updated_at before update on public.listings
+  for each row execute function public.update_updated_at_column();
 
 create index if not exists listings_category_created_idx
   on public.listings (category, created_at desc);
@@ -30,7 +43,8 @@ create table if not exists public.messages (
   listing_id uuid not null references public.listings (id) on delete cascade,
   buyer_name text check (char_length(buyer_name) <= 60),
   buyer_email text not null check (buyer_email ~* '^[^@\s]+@[^@\s]+\.[^@\s]+$'),
-  body text not null check (char_length(trim(body)) between 1 and 1000),
+  seller_email text not null,
+  message text not null check (char_length(trim(message)) between 1 and 1000),
   created_at timestamptz not null default now()
 );
 
