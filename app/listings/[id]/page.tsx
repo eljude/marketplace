@@ -5,11 +5,12 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 import ListingNav from "@/components/ListingNav";
 import MessageSellerForm from "@/components/MessageSellerForm";
+import OwnerActions from "@/components/OwnerActions";
 import { applyFilters, filtersQuery, readFilters, type ListFilters } from "@/lib/listings";
 import SetupNotice from "@/components/SetupNotice";
 import { getCategory } from "@/lib/categories";
 import { formatPrice, timeAgo } from "@/lib/format";
-import { supabase, type Listing } from "@/lib/supabase";
+import { LISTING_COLUMNS, supabase, type Listing } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
 
@@ -17,8 +18,8 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 const getListing = cache(async (id: string) => {
   if (!supabase || !UUID_RE.test(id)) return null;
-  const { data } = await supabase.from("listings").select("*").eq("id", id).maybeSingle();
-  return (data as Listing | null) ?? null;
+  const { data } = await supabase.from("listings").select(LISTING_COLUMNS).eq("id", id).maybeSingle();
+  return (data as unknown as Listing | null) ?? null;
 });
 
 /** The listings either side of this one, in the home grid's order (newest first) with the same filters. */
@@ -108,6 +109,7 @@ export default async function ListingPage({ params, searchParams }: PageProps<"/
                 {category.label}
               </Link>
             )}
+            <OwnerActions listingId={listing.id} />
           </div>
 
           <div className="border-t border-black/5 pt-4">

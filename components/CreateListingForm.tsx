@@ -3,11 +3,12 @@
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { CATEGORIES, getCategory } from "@/lib/categories";
 import { clearDraft, loadDraft, saveDraft } from "@/lib/draft";
-import { EMAIL_RE, formatPrice } from "@/lib/format";
-import { IMAGE_BUCKET, MAX_IMAGE_BYTES, supabase } from "@/lib/supabase";
+import { captureEditKeyFromUrl, getEditKey, hashEditKey, newEditKey, rememberEditKey, subscribeEditKeys } from "@/lib/editKeys";
+import { EMAIL_RE, formatPrice, timeAgo } from "@/lib/format";
+import { IMAGE_BUCKET, MAX_IMAGE_BYTES, supabase, type Listing } from "@/lib/supabase";
 
 const ACCEPTED = ["image/jpeg", "image/png", "image/gif", "image/webp"];
 
@@ -25,27 +26,41 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-export default function CreateListingForm({ initialCategory = "" }: { initialCategory?: string }) {
+/** Creates a new listing, or edits `listing` when it's given (needs that listing's edit key). */
+export default function CreateListingForm({ initialCategory = "", listing }: { initialCategory?: string; listing?: Listing }) {
   const router = useRouter();
   const fileInput = useRef<HTMLInputElement>(null);
+  const editing = Boolean(listing);
 
   const [file, setFile] = useState<File | null>(null);
-  const [preview, setPreview] = useState<string | null>(null);
+  // In edit mode the preview starts as the listing's current photo (a URL, not a blob).
+  const [preview, setPreview] = useState<string | null>(listing?.image_url ?? null);
   const [dragging, setDragging] = useState(false);
-  const [title, setTitle] = useState("");
-  const [price, setPrice] = useState("");
-  const [category, setCategory] = useState(initialCategory);
-  const [description, setDescription] = useState("");
-  const [email, setEmail] = useState("");
-  const [name, setName] = useState("");
-  const [location, setLocation] = useState("");
+  const [title, setTitle] = useState(listing?.title ?? "");
+  const [price, setPrice] = useState(listing ? String(Number(listing.price)) : "");
+  const [category, setCategory] = useState(listing?.category ?? initialCategory);
+  const [description, setDescription] = useState(listing?.description ?? "");
+  const [email, setEmail] = useState(listing?.seller_email ?? "");
+  const [name, setName] = useState(listing?.seller_name ?? "");
+  const [location, setLocation] = useState(listing?.location ?? "");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [draftNote, setDraftNote] = useState<string | null>(null);
   const [hasDraft, setHasDraft] = useState(false);
 
-  // Restore a saved draft when the page opens.
+  // Edit mode: pick up a key from a private edit link (#key=…), else the one saved in this browser.
   useEffect(() => {
+    if (listing) captureEditKeyFromUrl(listing.id);
+  }, [listing]);
+  const editKey = useSyncExternalStore(
+    subscribeEditKeys,
+    () => (listing ? getEditKey(listing.id) : null),
+    () => null,
+  );
+
+  // Restore a saved draft when the page opens (new listings only).
+  useEffect(() => {
+    if (editing) return;
     let cancelled = false;
     loadDraft().then((d) => {
       if (cancelled || !d) return;
@@ -68,7 +83,7 @@ export default function CreateListingForm({ initialCategory = "" }: { initialCat
     return () => {
       cancelled = true;
     };
-  }, [initialCategory]);
+  }, [initialCategory, editing]);
 
   async function onSaveDraft() {
     try {
@@ -100,7 +115,7 @@ export default function CreateListingForm({ initialCategory = "" }: { initialCat
   }
 
   function setPhoto(f: File | null) {
-    if (preview) URL.revokeObjectURL(preview);
+    if (preview?.startsWith("blob:")) URL.revokeObjectURL(preview);
     setPreview(f ? URL.createObjectURL(f) : null);
     setFile(f);
   }
@@ -118,39 +133,69 @@ export default function CreateListingForm({ initialCategory = "" }: { initialCat
     if (!supabase) return;
     const priceNum = Number(price);
 
-    if (!file) return setError("Add a photo of your item.");
+    // In edit mode the current photo counts until it's replaced or removed.
+    const keepsPhoto = editing && preview === listing?.image_url;
+    if (!file && !keepsPhoto) return setError("Add a photo of your item.");
     if (!title.trim()) return setError("Add a title.");
     if (price === "" || !Number.isFinite(priceNum) || priceNum < 0) return setError("Enter a valid price (0 for free).");
     if (!getCategory(category)) return setError("Choose a category.");
     if (!EMAIL_RE.test(email.trim())) return setError("Enter a valid email so buyers can reach you.");
+    if (editing && !editKey) return setError("Open this page from your private edit link to save changes.");
 
     setSubmitting(true);
     setError(null);
     try {
-      const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
-      const path = `${crypto.randomUUID()}.${ext || "jpg"}`;
-      const { error: upErr } = await supabase.storage
-        .from(IMAGE_BUCKET)
-        .upload(path, file, { contentType: file.type, cacheControl: "31536000" });
-      if (upErr) throw new Error(`Photo upload failed: ${upErr.message}`);
-      const { data: pub } = supabase.storage.from(IMAGE_BUCKET).getPublicUrl(path);
+      let imageUrl = listing?.image_url ?? "";
+      if (file) {
+        const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
+        const path = `${crypto.randomUUID()}.${ext || "jpg"}`;
+        const { error: upErr } = await supabase.storage
+          .from(IMAGE_BUCKET)
+          .upload(path, file, { contentType: file.type, cacheControl: "31536000" });
+        if (upErr) throw new Error(`Photo upload failed: ${upErr.message}`);
+        imageUrl = supabase.storage.from(IMAGE_BUCKET).getPublicUrl(path).data.publicUrl;
+      }
 
+      const fields = {
+        title: title.trim(),
+        price: Math.round(priceNum * 100) / 100,
+        category,
+        description: description.trim(),
+        seller_email: email.trim(),
+        seller_name: name.trim() || null,
+        location: location.trim() || null,
+        image_url: imageUrl,
+      };
+
+      if (listing) {
+        const { error: rpcErr } = await supabase.rpc("update_listing", {
+          p_id: listing.id,
+          p_key: editKey,
+          p_title: fields.title,
+          p_description: fields.description,
+          p_price: fields.price,
+          p_category: fields.category,
+          p_seller_email: fields.seller_email,
+          p_seller_name: fields.seller_name ?? "",
+          p_location: fields.location ?? "",
+          p_image_url: fields.image_url,
+        });
+        if (rpcErr) throw new Error(`Couldn't save changes: ${rpcErr.message}`);
+        router.push(`/listings/${listing.id}`);
+        router.refresh();
+        return;
+      }
+
+      // New listing: only the hash of its secret edit key is stored; the key stays in this browser.
+      const key = newEditKey();
       const { data, error: insErr } = await supabase
         .from("listings")
-        .insert({
-          title: title.trim(),
-          price: Math.round(priceNum * 100) / 100,
-          category,
-          description: description.trim(),
-          seller_email: email.trim(),
-          seller_name: name.trim() || null,
-          location: location.trim() || null,
-          image_url: pub.publicUrl,
-        })
+        .insert({ ...fields, edit_token_hash: await hashEditKey(key) })
         .select("id")
         .single();
       if (insErr) throw new Error(`Couldn't save listing: ${insErr.message}`);
 
+      rememberEditKey(data.id, key);
       await clearDraft();
 
       router.push(`/listings/${data.id}`);
@@ -170,15 +215,20 @@ export default function CreateListingForm({ initialCategory = "" }: { initialCat
       <form onSubmit={submit} noValidate className="flex flex-col bg-white lg:overflow-y-auto lg:border-r lg:border-black/5">
         <div className="border-b border-black/5 p-4">
           <Link
-            href="/"
+            href={listing ? `/listings/${listing.id}` : "/"}
             className="-ml-2 inline-flex items-center gap-1 rounded-lg px-2 py-1 text-sm font-semibold text-gray-600 transition hover:bg-gray-100 hover:text-gray-900"
           >
             <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               <path d="M15 18l-6-6 6-6" />
             </svg>
-            Back to Marketplace
+            {listing ? "Back to listing" : "Back to Marketplace"}
           </Link>
-          <h1 className="mt-1 text-2xl font-bold">Item for sale</h1>
+          <h1 className="mt-1 text-2xl font-bold">{editing ? "Edit listing" : "Item for sale"}</h1>
+          {editing && !editKey && (
+            <p className="mt-2 rounded-lg bg-amber-50 p-2.5 text-xs text-amber-900" role="alert">
+              This browser doesn&apos;t have the edit key for this listing. Open your <strong>private edit link</strong> to make changes.
+            </p>
+          )}
           {draftNote && (
             <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-gray-500" role="status">
               {draftNote}
@@ -296,16 +346,29 @@ export default function CreateListingForm({ initialCategory = "" }: { initialCat
             </p>
           )}
           <div className="flex gap-2">
+            {editing ? (
+              <Link
+                href={`/listings/${listing!.id}`}
+                className="flex-1 rounded-lg bg-gray-100 py-2.5 text-center font-semibold text-gray-900 transition hover:bg-gray-200"
+              >
+                Cancel
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={onSaveDraft}
+                disabled={submitting}
+                className="flex-1 rounded-lg bg-gray-100 py-2.5 font-semibold text-gray-900 transition hover:bg-gray-200 disabled:opacity-60"
+              >
+                Save draft
+              </button>
+            )}
             <button
-              type="button"
-              onClick={onSaveDraft}
-              disabled={submitting}
-              className="flex-1 rounded-lg bg-gray-100 py-2.5 font-semibold text-gray-900 transition hover:bg-gray-200 disabled:opacity-60"
+              type="submit"
+              disabled={submitting || (editing && !editKey)}
+              className="flex-[2] rounded-lg bg-brand py-2.5 font-semibold text-white transition hover:bg-brand-dark disabled:opacity-60"
             >
-              Save draft
-            </button>
-            <button type="submit" disabled={submitting} className="flex-[2] rounded-lg bg-brand py-2.5 font-semibold text-white transition hover:bg-brand-dark disabled:opacity-60">
-              {submitting ? "Publishing…" : "Publish"}
+              {editing ? (submitting ? "Saving…" : "Save changes") : submitting ? "Publishing…" : "Publish"}
             </button>
           </div>
         </div>
@@ -334,7 +397,7 @@ export default function CreateListingForm({ initialCategory = "" }: { initialCat
                 <p className={`mt-1 text-lg font-semibold ${price !== "" ? "" : "text-gray-400"}`}>
                   {price !== "" && Number.isFinite(priceNum) ? formatPrice(priceNum) : "Price"}
                 </p>
-                <p className="mt-1 text-sm text-gray-500">Listed just now{location ? ` in ${location}` : ""}</p>
+                <p className="mt-1 text-sm text-gray-500">{listing ? `Listed ${timeAgo(listing.created_at)}` : "Listed just now"}{location ? ` in ${location}` : ""}</p>
                 {cat && (
                   <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-surface px-3 py-1 text-sm font-medium">
                     {cat.icon} {cat.label}

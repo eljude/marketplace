@@ -4,15 +4,15 @@ import ListingCard from "@/components/ListingCard";
 import SetupNotice from "@/components/SetupNotice";
 import { getCategory } from "@/lib/categories";
 import { applyFilters, filtersQuery, readFilters, type ListFilters } from "@/lib/listings";
-import { supabase, type Listing } from "@/lib/supabase";
+import { LISTING_COLUMNS, supabase, type Listing } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
 
 async function getListings(filters: ListFilters) {
   if (!supabase) return { listings: [] as Listing[], error: null };
-  const query = supabase.from("listings").select("*").order("created_at", { ascending: false }).limit(120);
+  const query = supabase.from("listings").select(LISTING_COLUMNS).order("created_at", { ascending: false }).limit(120);
   const { data, error } = await applyFilters(query, filters);
-  return { listings: (data ?? []) as Listing[], error };
+  return { listings: (data ?? []) as unknown as Listing[], error };
 }
 
 export default async function Home({ searchParams }: PageProps<"/">) {

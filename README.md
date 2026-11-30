@@ -9,11 +9,12 @@ A mini marketplace built with **Next.js 16 (React 19)**, **Supabase** (Postgres 
 - **Search** (bonus): keyword search over titles and descriptions, which also works inside a category.
 - **Listing detail** (`/listings/[id]`): a large photo with full details, seller info and a **Message Seller** box.
 - **Message seller**: saved to the `messages` table through `POST /api/messages`. Visitors can write messages but never read them.
+- **Edit listing** (`/listings/[id]/edit`): no login, so each listing gets a secret edit key when it's created. The key stays in the seller's browser and in a private edit link; the database stores only its SHA-256 hash, and edits go through the `update_listing` function, which checks the key.
 - **Email the seller** (bonus): if `RESEND_API_KEY` is set, the seller gets an email whose reply-to is the buyer's address.
 
 ## Setup
 
-1. Create a Supabase project. Open **SQL Editor**, then paste and run [`supabase/schema.sql`](supabase/schema.sql). It creates the tables, RLS policies and the public `listing-images` bucket.
+1. Create a Supabase project. Open **SQL Editor**, then paste and run [`supabase/schema.sql`](supabase/schema.sql), then [`supabase/003_edit_listings.sql`](supabase/003_edit_listings.sql). They create the tables, RLS policies, the public `listing-images` bucket and the `update_listing` function.
 2. Copy `.env.example` to `.env.local` and fill in the URL and publishable key from **Project Settings → API**.
 3. Run `npm install`, then `npm run dev`, then open http://localhost:3000.
 
