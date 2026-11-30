@@ -3,31 +3,26 @@ import CategoryNav from "@/components/CategoryNav";
 import ListingCard from "@/components/ListingCard";
 import SetupNotice from "@/components/SetupNotice";
 import { getCategory } from "@/lib/categories";
+import { applyFilters, filtersQuery, readFilters, type ListFilters } from "@/lib/listings";
 import { supabase, type Listing } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
 
-// PostgREST's or() filter uses , ( ) as syntax and % _ as wildcards: strip them from user input.
-function cleanQuery(q: string) {
-  return q.replace(/[,()%_\\*:"']/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
-}
-
-async function getListings(category: string | null, q: string) {
+async function getListings(filters: ListFilters) {
   if (!supabase) return { listings: [] as Listing[], error: null };
-  let query = supabase.from("listings").select("*").order("created_at", { ascending: false }).limit(120);
-  if (category) query = query.eq("category", category);
-  if (q) query = query.or(`title.ilike.%${q}%,description.ilike.%${q}%`);
-  const { data, error } = await query;
+  const query = supabase.from("listings").select("*").order("created_at", { ascending: false }).limit(120);
+  const { data, error } = await applyFilters(query, filters);
   return { listings: (data ?? []) as Listing[], error };
 }
 
 export default async function Home({ searchParams }: PageProps<"/">) {
-  const sp = await searchParams;
-  const rawCategory = typeof sp.category === "string" ? sp.category : null;
-  const category = getCategory(rawCategory);
-  const q = cleanQuery(typeof sp.q === "string" ? sp.q : "");
+  const filters = readFilters(await searchParams);
+  const category = getCategory(filters.category);
+  const q = filters.q;
+  // Listing links carry the current filters so ← / → on the detail page walk this same list.
+  const context = filtersQuery(filters);
 
-  const { listings, error } = await getListings(category?.slug ?? null, q);
+  const { listings, error } = await getListings(filters);
 
   const heading = q
     ? `Results for “${q}”${category ? ` in ${category.label}` : ""}`
@@ -69,7 +64,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
         ) : (
           <div className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
             {listings.map((l) => (
-              <ListingCard key={l.id} listing={l} />
+              <ListingCard key={l.id} listing={l} context={context} />
             ))}
           </div>
         )}

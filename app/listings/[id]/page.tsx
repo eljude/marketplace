@@ -3,7 +3,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
+import ListingNav from "@/components/ListingNav";
 import MessageSellerForm from "@/components/MessageSellerForm";
+import { applyFilters, filtersQuery, readFilters, type ListFilters } from "@/lib/listings";
 import SetupNotice from "@/components/SetupNotice";
 import { getCategory } from "@/lib/categories";
 import { formatPrice, timeAgo } from "@/lib/format";
@@ -19,6 +21,21 @@ const getListing = cache(async (id: string) => {
   return (data as Listing | null) ?? null;
 });
 
+/** The listings either side of this one, in the home grid's order (newest first) with the same filters. */
+async function getNeighbors(listing: Listing, filters: ListFilters) {
+  if (!supabase) return { prevId: null, nextId: null };
+  const newer = applyFilters(
+    supabase.from("listings").select("id").gt("created_at", listing.created_at).order("created_at", { ascending: true }).limit(1),
+    filters,
+  );
+  const older = applyFilters(
+    supabase.from("listings").select("id").lt("created_at", listing.created_at).order("created_at", { ascending: false }).limit(1),
+    filters,
+  );
+  const [prev, next] = await Promise.all([newer, older]);
+  return { prevId: (prev.data?.[0]?.id as string | undefined) ?? null, nextId: (next.data?.[0]?.id as string | undefined) ?? null };
+}
+
 export async function generateMetadata({ params }: PageProps<"/listings/[id]">): Promise<Metadata> {
   const { id } = await params;
   const listing = await getListing(id);
@@ -30,7 +47,7 @@ export async function generateMetadata({ params }: PageProps<"/listings/[id]">):
   };
 }
 
-export default async function ListingPage({ params }: PageProps<"/listings/[id]">) {
+export default async function ListingPage({ params, searchParams }: PageProps<"/listings/[id]">) {
   if (!supabase) {
     return (
       <div className="p-6">
@@ -42,6 +59,11 @@ export default async function ListingPage({ params }: PageProps<"/listings/[id]"
   const listing = await getListing(id);
   if (!listing) notFound();
 
+  const filters = readFilters(await searchParams);
+  const context = filtersQuery(filters);
+  const { prevId, nextId } = await getNeighbors(listing, filters);
+  const backHref = `/${context}`;
+
   const category = getCategory(listing.category);
   const sellerName = listing.seller_name?.trim() || listing.seller_email.split("@")[0];
 
@@ -51,9 +73,14 @@ export default async function ListingPage({ params }: PageProps<"/listings/[id]"
       <section className="relative h-[55vh] overflow-hidden bg-neutral-900 lg:h-full">
         <Image src={listing.image_url} alt="" fill sizes="10vw" className="scale-110 object-cover opacity-40 blur-2xl" aria-hidden />
         <Image src={listing.image_url} alt={listing.title} fill priority sizes="(min-width: 1024px) 70vw, 100vw" className="object-contain" />
+        <ListingNav
+          prevHref={prevId ? `/listings/${prevId}${context}` : null}
+          nextHref={nextId ? `/listings/${nextId}${context}` : null}
+          backHref={backHref}
+        />
         <Link
-          href={category ? `/?category=${category.slug}` : "/"}
-          className="absolute top-4 left-4 grid size-10 place-items-center rounded-full bg-black/50 text-white backdrop-blur transition hover:bg-black/70"
+          href={backHref}
+          className="absolute top-4 left-4 z-10 grid size-10 place-items-center rounded-full bg-black/50 text-white backdrop-blur transition hover:bg-black/70"
           aria-label="Back to listings"
         >
           <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>

@@ -4,10 +4,10 @@ import type { Listing } from "@/lib/supabase";
 import { getCategory } from "@/lib/categories";
 import { formatPrice } from "@/lib/format";
 
-export default function ListingCard({ listing }: { listing: Listing }) {
+export default function ListingCard({ listing, context = "" }: { listing: Listing; context?: string }) {
   const category = getCategory(listing.category);
   return (
-    <Link href={`/listings/${listing.id}`} className="group block rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand">
+    <Link href={`/listings/${listing.id}${context}`} className="group block rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand">
       <div className="relative aspect-square overflow-hidden rounded-xl bg-gray-200">
         <Image
           src={listing.image_url}
