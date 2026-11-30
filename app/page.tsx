@@ -62,7 +62,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
             <p className="mt-1 text-sm text-gray-500">
               {q ? "Try a different search term." : "Be the first to post something for sale."}
             </p>
-            <Link href="/sell" className="mt-5 inline-block rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-dark">
+            <Link href={category ? `/sell?category=${category.slug}` : "/sell"} className="mt-5 inline-block rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-dark">
               Create listing
             </Link>
           </div>

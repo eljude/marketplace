@@ -1,7 +1,18 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import CreateListingLink from "./CreateListingLink";
 import Logo from "./Logo";
 import SearchBox from "./SearchBox";
+
+const createClass =
+  "flex shrink-0 items-center gap-1.5 rounded-lg bg-brand px-3 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark sm:px-4";
+const createLabel = (
+  <>
+    <span className="text-lg leading-none" aria-hidden>+</span>
+    <span className="hidden sm:inline">Create listing</span>
+    <span className="sm:hidden">Sell</span>
+  </>
+);
 
 export default function Header() {
   return (
@@ -13,14 +24,15 @@ export default function Header() {
             <SearchBox />
           </Suspense>
         </div>
-        <Link
-          href="/sell"
-          className="flex shrink-0 items-center gap-1.5 rounded-lg bg-brand px-3 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark sm:px-4"
+        <Suspense
+          fallback={
+            <Link href="/sell" className={createClass}>
+              {createLabel}
+            </Link>
+          }
         >
-          <span className="text-lg leading-none" aria-hidden>+</span>
-          <span className="hidden sm:inline">Create listing</span>
-          <span className="sm:hidden">Sell</span>
-        </Link>
+          <CreateListingLink className={createClass}>{createLabel}</CreateListingLink>
+        </Suspense>
       </div>
     </header>
   );

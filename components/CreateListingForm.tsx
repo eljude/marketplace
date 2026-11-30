@@ -25,7 +25,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-export default function CreateListingForm() {
+export default function CreateListingForm({ initialCategory = "" }: { initialCategory?: string }) {
   const router = useRouter();
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -34,7 +34,7 @@ export default function CreateListingForm() {
   const [dragging, setDragging] = useState(false);
   const [title, setTitle] = useState("");
   const [price, setPrice] = useState("");
-  const [category, setCategory] = useState("");
+  const [category, setCategory] = useState(initialCategory);
   const [description, setDescription] = useState("");
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
@@ -52,7 +52,8 @@ export default function CreateListingForm() {
       const f = d.fields;
       setTitle(f.title);
       setPrice(f.price);
-      setCategory(f.category);
+      // The category the user came from wins over the one saved in the draft.
+      setCategory(initialCategory || f.category);
       setDescription(f.description);
       setEmail(f.email);
       setName(f.name);
@@ -67,7 +68,7 @@ export default function CreateListingForm() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [initialCategory]);
 
   async function onSaveDraft() {
     try {
@@ -89,7 +90,7 @@ export default function CreateListingForm() {
     setDraftNote(null);
     setTitle("");
     setPrice("");
-    setCategory("");
+    setCategory(initialCategory);
     setDescription("");
     setEmail("");
     setName("");
