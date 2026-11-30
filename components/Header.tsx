@@ -24,6 +24,12 @@ export default function Header() {
             <SearchBox />
           </Suspense>
         </div>
+        <Link
+          href="/connect"
+          className="hidden shrink-0 rounded-lg px-3 py-2 text-sm font-semibold text-gray-700 transition hover:bg-gray-100 md:block"
+        >
+          Get paid
+        </Link>
         <Suspense
           fallback={
             <Link href="/sell" className={createClass}>

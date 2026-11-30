@@ -14,8 +14,13 @@ export default function ListingCard({ listing, context = "" }: { listing: Listin
           alt={listing.title}
           fill
           sizes="(min-width: 1280px) 18vw, (min-width: 1024px) 22vw, (min-width: 640px) 30vw, 48vw"
-          className="object-cover transition duration-300 group-hover:scale-[1.03]"
+          className={`object-cover transition duration-300 group-hover:scale-[1.03] ${listing.sold_at ? "opacity-60 grayscale-[40%]" : ""}`}
         />
+        {listing.sold_at && (
+          <span className="absolute top-2 left-2 rounded-md bg-red-600 px-2 py-0.5 text-xs font-bold tracking-wide text-white uppercase shadow">
+            Sold
+          </span>
+        )}
       </div>
       <div className="mt-2 px-0.5">
         <p className="text-[17px] font-bold leading-tight">{formatPrice(listing.price)}</p>

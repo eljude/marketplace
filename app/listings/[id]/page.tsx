@@ -5,7 +5,10 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 import ListingNav from "@/components/ListingNav";
 import MessageSellerForm from "@/components/MessageSellerForm";
+import BuyNowButton from "@/components/BuyNowButton";
 import OwnerActions from "@/components/OwnerActions";
+import { MIN_CHARGE_CENTS, toCents } from "@/lib/stripe";
+import { getSellerByEmail } from "@/lib/supabaseAdmin";
 import { applyFilters, filtersQuery, readFilters, type ListFilters } from "@/lib/listings";
 import SetupNotice from "@/components/SetupNotice";
 import { getCategory } from "@/lib/categories";
@@ -68,6 +71,13 @@ export default async function ListingPage({ params, searchParams }: PageProps<"/
   const category = getCategory(listing.category);
   const sellerName = listing.seller_name?.trim() || listing.seller_email.split("@")[0];
 
+  // Buy Now only for unsold listings whose seller finished Stripe onboarding.
+  const sp = await searchParams;
+  const checkoutError = typeof sp.checkout_error === "string" ? sp.checkout_error.slice(0, 200) : null;
+  const sold = Boolean(listing.sold_at);
+  const seller = sold ? null : await getSellerByEmail(listing.seller_email);
+  const canBuy = !sold && Boolean(seller?.charges_enabled) && toCents(listing.price) >= MIN_CHARGE_CENTS;
+
   return (
     <div className="mx-auto max-w-[1600px] lg:grid lg:h-[calc(100dvh-3.5rem)] lg:grid-cols-[1fr_400px]">
       {/* Photo */}
@@ -95,7 +105,10 @@ export default async function ListingPage({ params, searchParams }: PageProps<"/
         <div className="space-y-5 p-5">
           <div>
             <h1 className="text-2xl leading-tight font-bold break-words">{listing.title}</h1>
-            <p className="mt-1 text-xl font-semibold">{formatPrice(listing.price)}</p>
+            <p className="mt-1 flex items-center gap-2 text-xl font-semibold">
+              <span className={sold ? "text-gray-400 line-through" : ""}>{formatPrice(listing.price)}</span>
+              {sold && <span className="rounded-md bg-red-600 px-2 py-0.5 text-xs font-bold tracking-wide text-white uppercase">Sold</span>}
+            </p>
             <p className="mt-1.5 text-sm text-gray-500">
               Listed {timeAgo(listing.created_at)}
               {listing.location ? ` in ${listing.location}` : ""}
@@ -109,7 +122,22 @@ export default async function ListingPage({ params, searchParams }: PageProps<"/
                 {category.label}
               </Link>
             )}
-            <OwnerActions listingId={listing.id} />
+            {canBuy && (
+              <form action="/api/stripe/checkout" method="post" className="mt-4">
+                <input type="hidden" name="listingId" value={listing.id} />
+                <BuyNowButton price={formatPrice(listing.price)} />
+                <p className="mt-1.5 text-center text-xs text-gray-500">Secure checkout by Stripe · test mode</p>
+              </form>
+            )}
+            {sold && (
+              <p className="mt-4 rounded-xl bg-gray-100 p-3 text-sm font-medium text-gray-700">This item has been sold.</p>
+            )}
+            {checkoutError && !sold && (
+              <p className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700" role="alert">
+                {checkoutError}
+              </p>
+            )}
+            <OwnerActions listingId={listing.id} sellerEmail={listing.seller_email} paymentsEnabled={Boolean(seller?.charges_enabled) || sold} />
           </div>
 
           <div className="border-t border-black/5 pt-4">

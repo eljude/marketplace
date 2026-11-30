@@ -5,7 +5,15 @@ import { useState, useSyncExternalStore } from "react";
 import { editLink, getEditKey, subscribeEditKeys } from "@/lib/editKeys";
 
 /** Shown only in the browser that created the listing (or opened its private edit link). */
-export default function OwnerActions({ listingId }: { listingId: string }) {
+export default function OwnerActions({
+  listingId,
+  sellerEmail,
+  paymentsEnabled,
+}: {
+  listingId: string;
+  sellerEmail: string;
+  paymentsEnabled: boolean;
+}) {
   const key = useSyncExternalStore(
     subscribeEditKeys,
     () => getEditKey(listingId),
@@ -48,6 +56,17 @@ export default function OwnerActions({ listingId }: { listingId: string }) {
         </button>
       </div>
       <p className="mt-2 text-xs text-gray-500">Keep the link private. Anyone who has it can edit this listing. Use it to edit from another device.</p>
+      {!paymentsEnabled && (
+        <div className="mt-3 border-t border-brand/15 pt-3">
+          <p className="text-sm text-gray-700">Want buyers to pay online? Connect Stripe to turn on Buy Now.</p>
+          <Link
+            href={`/connect?email=${encodeURIComponent(sellerEmail)}`}
+            className="mt-2 inline-block rounded-lg bg-[#635bff] px-3 py-1.5 text-sm font-semibold text-white transition hover:bg-[#5249e0]"
+          >
+            Connect with Stripe
+          </Link>
+        </div>
+      )}
     </div>
   );
 }
