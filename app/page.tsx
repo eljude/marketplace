@@ -31,7 +31,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
 
   const heading = q
     ? `Results for “${q}”${category ? ` in ${category.label}` : ""}`
-    : category?.label ?? "All listings";
+    : category?.label ?? "All Listings";
 
   return (
     <div className="mx-auto flex max-w-[1600px] flex-col gap-4 px-4 py-4 lg:flex-row lg:gap-6">

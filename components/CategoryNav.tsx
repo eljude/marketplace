@@ -9,7 +9,7 @@ function href(slug: string | null, q: string) {
   return s ? `/?${s}` : "/";
 }
 
-const ALL = { slug: null, label: "All listings", icon: "🛍️" };
+const ALL = { slug: null, label: "All Listings", icon: "🛍️" };
 
 export default function CategoryNav({ active, q }: { active: string | null; q: string }) {
   const items = [ALL, ...CATEGORIES];
