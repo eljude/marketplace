@@ -5,6 +5,7 @@ export const CATEGORIES: Category[] = [
   { slug: "vehicles", label: "Vehicles", icon: "🚗" },
   { slug: "property-rentals", label: "Property Rentals", icon: "🏠" },
   { slug: "apparel", label: "Apparel", icon: "👕" },
+  { slug: "beauty-skincare", label: "Beauty & Skincare", icon: "💄" },
   { slug: "electronics", label: "Electronics", icon: "💻" },
   { slug: "entertainment", label: "Entertainment", icon: "🎮" },
   { slug: "family", label: "Family", icon: "👪" },

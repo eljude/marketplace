@@ -7,7 +7,7 @@ create table if not exists public.listings (
   description text not null default '' check (char_length(description) <= 2000),
   price numeric(12, 2) not null check (price >= 0),
   category text not null check (category in (
-    'vehicles', 'property-rentals', 'apparel', 'electronics', 'entertainment',
+    'vehicles', 'property-rentals', 'apparel', 'beauty-skincare', 'electronics', 'entertainment',
     'family', 'free-stuff', 'garden-outdoor', 'hobbies', 'home-goods',
     'home-improvement', 'musical-instruments', 'office-supplies',
     'pet-supplies', 'sporting-goods', 'toys-games', 'other'
