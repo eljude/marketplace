@@ -2,8 +2,10 @@
 
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 import { CATEGORIES, getCategory } from "@/lib/categories";
+import { clearDraft, loadDraft, saveDraft } from "@/lib/draft";
 import { EMAIL_RE, formatPrice } from "@/lib/format";
 import { IMAGE_BUCKET, MAX_IMAGE_BYTES, supabase } from "@/lib/supabase";
 
@@ -39,6 +41,62 @@ export default function CreateListingForm() {
   const [location, setLocation] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [draftNote, setDraftNote] = useState<string | null>(null);
+  const [hasDraft, setHasDraft] = useState(false);
+
+  // Restore a saved draft when the page opens.
+  useEffect(() => {
+    let cancelled = false;
+    loadDraft().then((d) => {
+      if (cancelled || !d) return;
+      const f = d.fields;
+      setTitle(f.title);
+      setPrice(f.price);
+      setCategory(f.category);
+      setDescription(f.description);
+      setEmail(f.email);
+      setName(f.name);
+      setLocation(f.location);
+      if (d.file) {
+        setFile(d.file);
+        setPreview(URL.createObjectURL(d.file));
+      }
+      setHasDraft(true);
+      setDraftNote(`Draft restored from ${new Date(d.savedAt).toLocaleString()}`);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  async function onSaveDraft() {
+    try {
+      await saveDraft({
+        fields: { title, price, category, description, email, name, location },
+        file,
+        savedAt: Date.now(),
+      });
+      setHasDraft(true);
+      setDraftNote("Draft saved on this device ✓");
+    } catch {
+      setDraftNote("Couldn't save the draft in this browser.");
+    }
+  }
+
+  async function onDiscardDraft() {
+    await clearDraft();
+    setHasDraft(false);
+    setDraftNote(null);
+    setTitle("");
+    setPrice("");
+    setCategory("");
+    setDescription("");
+    setEmail("");
+    setName("");
+    setLocation("");
+    setPhoto(null);
+    if (fileInput.current) fileInput.current.value = "";
+  }
 
   function setPhoto(f: File | null) {
     if (preview) URL.revokeObjectURL(preview);
@@ -92,6 +150,8 @@ export default function CreateListingForm() {
         .single();
       if (insErr) throw new Error(`Couldn't save listing: ${insErr.message}`);
 
+      await clearDraft();
+
       router.push(`/listings/${data.id}`);
       router.refresh();
     } catch (err) {
@@ -108,8 +168,26 @@ export default function CreateListingForm() {
       {/* Form */}
       <form onSubmit={submit} noValidate className="flex flex-col bg-white lg:overflow-y-auto lg:border-r lg:border-black/5">
         <div className="border-b border-black/5 p-4">
-          <p className="text-sm text-gray-500">Marketplace</p>
-          <h1 className="text-2xl font-bold">Item for sale</h1>
+          <Link
+            href="/"
+            className="-ml-2 inline-flex items-center gap-1 rounded-lg px-2 py-1 text-sm font-semibold text-gray-600 transition hover:bg-gray-100 hover:text-gray-900"
+          >
+            <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M15 18l-6-6 6-6" />
+            </svg>
+            Back to Marketplace
+          </Link>
+          <h1 className="mt-1 text-2xl font-bold">Item for sale</h1>
+          {draftNote && (
+            <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-gray-500" role="status">
+              {draftNote}
+              {hasDraft && (
+                <button type="button" onClick={onDiscardDraft} className="font-semibold text-red-600 hover:underline">
+                  Discard draft
+                </button>
+              )}
+            </p>
+          )}
         </div>
 
         <div className="flex-1 space-y-3 p-4">
@@ -216,9 +294,19 @@ export default function CreateListingForm() {
               {error}
             </p>
           )}
-          <button type="submit" disabled={submitting} className="w-full rounded-lg bg-brand py-2.5 font-semibold text-white transition hover:bg-brand-dark disabled:opacity-60">
-            {submitting ? "Publishing…" : "Publish"}
-          </button>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={onSaveDraft}
+              disabled={submitting}
+              className="flex-1 rounded-lg bg-gray-100 py-2.5 font-semibold text-gray-900 transition hover:bg-gray-200 disabled:opacity-60"
+            >
+              Save draft
+            </button>
+            <button type="submit" disabled={submitting} className="flex-[2] rounded-lg bg-brand py-2.5 font-semibold text-white transition hover:bg-brand-dark disabled:opacity-60">
+              {submitting ? "Publishing…" : "Publish"}
+            </button>
+          </div>
         </div>
       </form>
 
