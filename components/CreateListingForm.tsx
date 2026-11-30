@@ -185,9 +185,18 @@ export default function CreateListingForm() {
               <path d="m6 9 6 6 6-6" />
             </svg>
           </label>
-          <Field label="Description">
-            <textarea value={description} onChange={(e) => setDescription(e.target.value)} maxLength={2000} rows={4} placeholder=" " className={`${field} resize-none`} />
-          </Field>
+          {/* Border lives on the wrapper so scrolled text is clipped below the label instead of running under it. */}
+          <label className="relative block rounded-lg border border-gray-300 bg-white pt-5 transition focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/20">
+            <textarea
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              maxLength={2000}
+              rows={4}
+              placeholder=" "
+              className="peer block w-full resize-none bg-transparent px-3 pb-1.5 text-[15px] outline-none"
+            />
+            <span className={floatLabel}>Description</span>
+          </label>
 
           <p className="pt-2 text-sm font-semibold text-gray-700">Seller details</p>
           <Field label="Email (buyers will contact you here)">
